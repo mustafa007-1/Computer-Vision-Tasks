@@ -1,0 +1,6 @@
+# Lab 11 (task26, task27): pretrained object detectors.
+# CPU-only PyTorch (smaller download):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+ultralytics

@@ -1,4 +1,6 @@
+import csv
 import hashlib
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -67,6 +69,55 @@ class ProjectIntegrationTests(unittest.TestCase):
                 "task20_pipeline.png",
                 "task20_frames.png",
             ]),
+            # Lab 9 (synthetic stereo pair, no download)
+            "task21": (["--synthetic"], [
+                "task21_sampled_pairs.png",
+                "task21_matches.png",
+                "task21_epipolar_lines.png",
+                "task21_rectification.png",
+                "task21_rectification.npz",
+            ]),
+            "task22": (["--synthetic"], [
+                "task22_disparity.png",
+                "task22_depth.png",
+                "task22_point_cloud.ply",
+                "task22_point_cloud.png",
+                "task22_depth_video.mp4",
+                "task22_video_frame.png",
+                "task22_ground_truth_check.png",
+            ]),
+            # Lab 10 (synthetic ray-cast scenes, no download)
+            "task23": (["--synthetic"], [
+                "task23_dataset.png",
+                "task23_sift_matches.png",
+                "task23_ransac_inliers.png",
+                "task23_connectivity_graph.png",
+                "task23_initial_cloud.png",
+            ]),
+            "task24": (["--synthetic"], [
+                "task24_track_lengths.png",
+                "task24_model_growth.png",
+                "task24_bundle_adjustment.png",
+                "task24_point_cloud_cameras.png",
+                "task24_sfm.ply",
+                "task24_ground_truth_check.png",
+                "task24_doppelganger.png",
+            ]),
+            "task25": (["--synthetic"], [
+                "task25_datasets.png",
+                "task25_outlier_matches.png",
+                "task25_connectivity_graphs.png",
+                "task25_room_a_with_outliers.ply",
+                "task25_room_b_with_outliers.ply",
+                "task25_reconstructions.png",
+            ]),
+        }
+        # task -> text the output must contain (reference results of the synthetic runs)
+        expected_text = {
+            "task21": ["rank(F) = 2"],
+            "task22": ["ball at frame  0: true disparity  22.0 px"],
+            "task24": ["Registered 9/9 views"],
+            "task25": ["14/14 checks passed"],
         }
 
         with tempfile.TemporaryDirectory() as working_directory:
@@ -92,6 +143,58 @@ class ProjectIntegrationTests(unittest.TestCase):
                             (PROJECT_ROOT / task / filename).is_file(),
                             msg=f"{task} did not create {filename}",
                         )
+                    for text in expected_text.get(task, []):
+                        self.assertIn(text, result.stdout, msg=f"{task}: expected '{text}'")
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("ultralytics") and importlib.util.find_spec("torchvision"),
+        "Lab 11 detectors need: pip install -r requirements-detection.txt",
+    )
+    def test_detection_tasks(self):
+        # Lab 11 runs on the 12 committed VOC 2007 test images; model weights download once
+        expected_outputs = {
+            "task26": ([], [
+                "task26_test_set.png",
+                "task26_gt_vs_predictions_1.png",
+                "task26_gt_vs_predictions_2.png",
+                "task26_threshold_experiment.csv",
+                "task26_threshold_effects.png",
+                "task26_conf_nms_grid.png",
+            ]),
+            "task27": (["--quick"], [
+                "task27_tp_fp_fn.png",
+                "task27_tp_fp_fn_per_image.csv",
+                "task27_per_class_ap.csv",
+                "task27_precision_recall_f1_vs_confidence.png",
+                "task27_pr_curves.png",
+                "task27_metrics_summary.csv",
+                "task27_metrics.json",
+                "task27_detector_comparison.png",
+                "task27_failure_cases.csv",
+                "task27_recall_by_object_size.png",
+                "task27_failure_cases.png",
+            ]),
+        }
+        with tempfile.TemporaryDirectory() as working_directory:
+            for task, (arguments, outputs) in expected_outputs.items():
+                with self.subTest(task=task):
+                    for filename in outputs:
+                        (PROJECT_ROOT / task / filename).unlink(missing_ok=True)
+                    result = subprocess.run(
+                        [PYTHON, str(PROJECT_ROOT / task / f"{task}.py"), *arguments],
+                        cwd=working_directory,
+                        capture_output=True,
+                        text=True,
+                        timeout=1200,
+                    )
+                    self.assertEqual(result.returncode, 0, msg=f"{result.stdout}\n{result.stderr}")
+                    for filename in outputs:
+                        self.assertTrue((PROJECT_ROOT / task / filename).is_file(), msg=f"{task} did not create {filename}")
+        with open(PROJECT_ROOT / "task27" / "task27_metrics_summary.csv") as handle:
+            summary = {row["detector"]: row for row in csv.DictReader(handle)}
+        # reference: YOLOv8n mAP@0.50 = 0.905, Faster R-CNN 0.981 on the 12 test images
+        self.assertGreater(float(summary["YOLOv8n"]["mAP@0.50"]), 0.85)
+        self.assertGreater(float(summary["Faster R-CNN"]["mAP@0.50"]), 0.85)
 
     def test_calibration_matches_reference_values(self):
         result = subprocess.run(

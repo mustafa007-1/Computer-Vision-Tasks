@@ -25,6 +25,21 @@ task19/task19_*.png
 task19/task19_*.npz
 task20/task20_*.png
 task20/task20_*.mp4
+task21/task21_*.png
+task21/task21_*.npz
+task22/task22_*.png
+task22/task22_*.mp4
+task22/task22_*.ply
+task23/task23_*.png
+task24/task24_*.png
+task24/task24_*.ply
+task25/task25_*.png
+task25/task25_*.ply
+task26/task26_*.png
+task26/task26_*.csv
+task27/task27_*.png
+task27/task27_*.csv
+task27/task27_*.json
 
-# downloaded datasets (Imagenette, sample video)
+# downloaded datasets and model weights (Imagenette, sample video, Lab 9-11 data, yolov8n.pt)
 data/
